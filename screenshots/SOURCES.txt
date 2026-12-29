@@ -1,0 +1,14 @@
+In-game screenshots — Serious Sam Classic Vulkan for Apple Silicon
+
+Captured from the arm64 Vulkan build (Vulkan through MoltenVK) on an Apple
+M1 Pro, macOS 26.5.2, in a 1280x720 window.
+
+tfe-vk-demo-oasis-1.png, tfe-vk-demo-oasis-2.png
+  The First Encounter, recorded demo playback (auto-demo0001) in Oasis.
+
+tse-vk-demo-techtest-1.png, tse-vk-demo-techtest-2.png
+  The Second Encounter, recorded demo playback (TechTest).
+
+The screenshots contain the game and its macOS window frame. Game artwork
+is © Croteam; it is shown here as identification of the game that this
+fan build runs. No ownership of the artwork is implied.

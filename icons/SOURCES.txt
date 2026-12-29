@@ -1,0 +1,7 @@
+Icon artwork sources (official Steam library cover art, © Croteam)
+- The First Encounter: https://cdn.akamai.steamstatic.com/steam/apps/41050/library_600x900_2x.jpg
+- The Second Encounter: https://cdn.akamai.steamstatic.com/steam/apps/41060/library_600x900_2x.jpg
+
+The square launcher icons are crops of these covers with a macOS-style
+squircle mask, gold rim, and drop shadow. Only the finished .icns files
+are included in this repository.

@@ -1,0 +1,1359 @@
+diff --git a/SamTFE/Scripts/Menu/SPOptions.cfg b/SamTFE/Scripts/Menu/SPOptions.cfg
+index 57b5b47..4f904f4 100644
+--- a/SamTFE/Scripts/Menu/SPOptions.cfg
++++ b/SamTFE/Scripts/Menu/SPOptions.cfg
+@@ -1,9 +1,26 @@
++
++//
++Gadget: TTRS Blood and gore
++Type:   Toggle
++Tip:    TTRS choose appearance of blood and gore
++Var:    gam_iBlood
++InGame: Yes
++
++String: TTRS None
++Value:  0
++String: TTRS Green
++Value:  1
++String: TTRS Red
++Value:  2
++String: TTRS Hippie
++Value:  3
++
+ //
+ Gadget: TTRS Gibs
+ Type:   Toggle
+ Tip:    TTRS enable/disable gibbing of enemies and players
+ Var:    gam_bGibs
+-InGame: No
++InGame: Yes
+ 
+ String: TTRS No
+ Value:  0
+diff --git a/SamTFE/Sources/CMakeLists.txt b/SamTFE/Sources/CMakeLists.txt
+index 6c52663..3131b5a 100644
+--- a/SamTFE/Sources/CMakeLists.txt
++++ b/SamTFE/Sources/CMakeLists.txt
+@@ -196,10 +196,10 @@ endif()
+ if(APPLE)
+     set(MACOSX TRUE)
+     if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
+-      set(RPATH_SETTINGS "-rpath,$ORIGIN")
++      set(RPATH_SETTINGS "-rpath,@loader_path")
+       message(STATUS "Using cmake generator 'Unix Makefiles'")
+     elseif(CMAKE_GENERATOR STREQUAL "Ninja")
+-      set(RPATH_SETTINGS "-rpath=/tmp")     
++      set(RPATH_SETTINGS "-rpath,@loader_path")
+       message(STATUS "Using cmake generator 'Ninja'")
+     else()
+         message(FATAL_ERROR "Unknown cmake generator")
+@@ -417,7 +417,10 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+ 		add_compile_options(-fsigned-char)
+ 	endif()
+     if(NOT PYRA AND NOT PANDORA AND ${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm*")
+-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm.*|ARM.*)")  # 32bit
++        if(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
++            # Apple Silicon is 64-bit: keep Clang's defaults instead of treating "arm64" as 32-bit ARM.
++            message(STATUS "macOS arm64, using Apple Silicon defaults")
++        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm.*|ARM.*)")  # 32bit
+             add_compile_options(-march=armv8-a+crc)
+ 		    add_compile_options(-mfpu=neon-fp-armv8)
+             if(RPI4) 
+@@ -460,10 +463,6 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+             set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_C_FLAGS_MINSIZEREL "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -Os -marm -ffast-math")
+-        elseif(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+-            set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_C_FLAGS_MINSIZEREL "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+         else()
+             set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+             set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+@@ -480,10 +479,6 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+             set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -Os -marm -ffast-math")
+-        elseif(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+-            set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations") ## RAKE! Does -DNDEBUG=1 and -D_NDEBUG=1 mess with RelWithDebInfo?
+-            set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+         else()
+             set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+             set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations") ## RAKE! Does -DNDEBUG=1 and -D_NDEBUG=1 mess with RelWithDebInfo?
+diff --git a/SamTFE/Sources/Engine/Base/SDL/SDLEvents.cpp b/SamTFE/Sources/Engine/Base/SDL/SDLEvents.cpp
+index 9d69ef1..7ac684e 100644
+--- a/SamTFE/Sources/Engine/Base/SDL/SDLEvents.cpp
++++ b/SamTFE/Sources/Engine/Base/SDL/SDLEvents.cpp
+@@ -48,7 +48,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
+                     msg->message = WM_SYSKEYDOWN;
+                 // deliberate fall through...
+             case SDL_KEYUP:
+-                if (sdlevent.key.keysym.sym == SDLK_BACKQUOTE)
++                if (sdlevent.key.keysym.scancode == SDL_SCANCODE_GRAVE)
+                     msg->unicode = '~';  // !!! FIXME: this is all a hack.
+                 #if defined(PLATFORM_PANDORA) || defined(PPLATFORM_PYRA)
+                 if(sdlevent.key.keysym.sym == SDLK_RSHIFT) {
+@@ -58,6 +58,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
+                 } else
+                 #endif
+                 msg->wParam = sdlevent.key.keysym.sym;
++                msg->scancode = sdlevent.key.keysym.scancode;
+                 return TRUE;
+ 
+             case SDL_TEXTINPUT:
+diff --git a/SamTFE/Sources/Engine/Base/SDL/SDLEvents.h b/SamTFE/Sources/Engine/Base/SDL/SDLEvents.h
+index cdc7a81..6c7df22 100644
+--- a/SamTFE/Sources/Engine/Base/SDL/SDLEvents.h
++++ b/SamTFE/Sources/Engine/Base/SDL/SDLEvents.h
+@@ -15,6 +15,7 @@ typedef struct SSAM_SDL_MSG {
+   WPARAM wParam; 
+   LPARAM lParam; 
+   Uint16 unicode;
++  SDL_Scancode scancode;
+ } MSG, *PMSG;
+ 
+ #define PM_REMOVE         37337   // super l33t.  :)
+diff --git a/SamTFE/Sources/Engine/Base/SDL/SDLInput.cpp b/SamTFE/Sources/Engine/Base/SDL/SDLInput.cpp
+index d8bba52..804024a 100644
+--- a/SamTFE/Sources/Engine/Base/SDL/SDLInput.cpp
++++ b/SamTFE/Sources/Engine/Base/SDL/SDLInput.cpp
+@@ -58,7 +58,7 @@ extern INDEX inp_ctJoysticksAllowed;
+ 
+ NOTE: Two different types of key codes are used here:
+   1) kid - engine internal type - defined in KeyNames.h
+-  2) virtkey - virtual key codes used by SDL.
++  2) scancode - physical SDL key codes, independent of keyboard layout.
+ 
+ */
+ 
+@@ -70,149 +70,149 @@ NOTE: Two different types of key codes are used here:
+ // basic key conversion table
+ struct KeyConversion {
+   INDEX kc_iKID;
+-  SDL_Keycode kc_iVirtKey;
++  SDL_Scancode kc_iScanCode;
+   const char *kc_strName;
+   const char *kc_strNameTrans;
+ };
+ 
+ static const KeyConversion _akcKeys[] = {
+ // reserved for 'no-key-pressed'
+-  { KID_NONE, -1, TRANAME("None")},
++  { KID_NONE, SDL_SCANCODE_UNKNOWN, TRANAME("None")},
+ 
+ // numbers row
+-  { KID_1               , SDLK_1,      INTNAME("1")},
+-  { KID_2               , SDLK_2,      INTNAME("2")},
+-  { KID_3               , SDLK_3,      INTNAME("3")},
+-  { KID_4               , SDLK_4,      INTNAME("4")},
+-  { KID_5               , SDLK_5,      INTNAME("5")},
+-  { KID_6               , SDLK_6,      INTNAME("6")},
+-  { KID_7               , SDLK_7,      INTNAME("7")},
+-  { KID_8               , SDLK_8,      INTNAME("8")},
+-  { KID_9               , SDLK_9,      INTNAME("9")},
+-  { KID_0               , SDLK_0,      INTNAME("0")},
+-  { KID_MINUS           , SDLK_MINUS,  INTNAME("-")},
+-  { KID_EQUALS          , SDLK_EQUALS, INTNAME("=")},
+-                            
+-// 1st alpha row            
+-  { KID_Q               , SDLK_q, INTNAME("Q")},
+-  { KID_W               , SDLK_w, INTNAME("W")},
+-  { KID_E               , SDLK_e, INTNAME("E")},
+-  { KID_R               , SDLK_r, INTNAME("R")},
+-  { KID_T               , SDLK_t, INTNAME("T")},
+-  { KID_Y               , SDLK_y, INTNAME("Y")},
+-  { KID_U               , SDLK_u, INTNAME("U")},
+-  { KID_I               , SDLK_i, INTNAME("I")},
+-  { KID_O               , SDLK_o, INTNAME("O")},
+-  { KID_P               , SDLK_p, INTNAME("P")},
+-  { KID_LBRACKET        , SDLK_RIGHTPAREN, INTNAME("[")},
+-  { KID_RBRACKET        , SDLK_RIGHTPAREN, INTNAME("]")},
+-  { KID_BACKSLASH       , SDLK_BACKSLASH,  INTNAME("\\")},
+-
+-// 2nd alpha row            
+-  { KID_A               , SDLK_a,   INTNAME("A")},
+-  { KID_S               , SDLK_s,   INTNAME("S")},
+-  { KID_D               , SDLK_d,   INTNAME("D")},
+-  { KID_F               , SDLK_f,   INTNAME("F")},
+-  { KID_G               , SDLK_g,   INTNAME("G")},
+-  { KID_H               , SDLK_h,   INTNAME("H")},
+-  { KID_J               , SDLK_j,   INTNAME("J")},
+-  { KID_K               , SDLK_k,   INTNAME("K")},
+-  { KID_L               , SDLK_l,   INTNAME("L")},
+-  { KID_SEMICOLON       , SDLK_SEMICOLON,   INTNAME(";")},
+-  { KID_APOSTROPHE      , SDLK_QUOTE,       INTNAME("'")},
++  { KID_1, SDL_SCANCODE_1, INTNAME("1")},
++  { KID_2, SDL_SCANCODE_2, INTNAME("2")},
++  { KID_3, SDL_SCANCODE_3, INTNAME("3")},
++  { KID_4, SDL_SCANCODE_4, INTNAME("4")},
++  { KID_5, SDL_SCANCODE_5, INTNAME("5")},
++  { KID_6, SDL_SCANCODE_6, INTNAME("6")},
++  { KID_7, SDL_SCANCODE_7, INTNAME("7")},
++  { KID_8, SDL_SCANCODE_8, INTNAME("8")},
++  { KID_9, SDL_SCANCODE_9, INTNAME("9")},
++  { KID_0, SDL_SCANCODE_0, INTNAME("0")},
++  { KID_MINUS, SDL_SCANCODE_MINUS, INTNAME("-")},
++  { KID_EQUALS, SDL_SCANCODE_EQUALS, INTNAME("=")},
++
++// 1st alpha row
++  { KID_Q, SDL_SCANCODE_Q, INTNAME("Q")},
++  { KID_W, SDL_SCANCODE_W, INTNAME("W")},
++  { KID_E, SDL_SCANCODE_E, INTNAME("E")},
++  { KID_R, SDL_SCANCODE_R, INTNAME("R")},
++  { KID_T, SDL_SCANCODE_T, INTNAME("T")},
++  { KID_Y, SDL_SCANCODE_Y, INTNAME("Y")},
++  { KID_U, SDL_SCANCODE_U, INTNAME("U")},
++  { KID_I, SDL_SCANCODE_I, INTNAME("I")},
++  { KID_O, SDL_SCANCODE_O, INTNAME("O")},
++  { KID_P, SDL_SCANCODE_P, INTNAME("P")},
++  { KID_LBRACKET, SDL_SCANCODE_LEFTBRACKET, INTNAME("[")},
++  { KID_RBRACKET, SDL_SCANCODE_RIGHTBRACKET, INTNAME("]")},
++  { KID_BACKSLASH, SDL_SCANCODE_BACKSLASH, INTNAME("\\")},
++
++// 2nd alpha row
++  { KID_A, SDL_SCANCODE_A, INTNAME("A")},
++  { KID_S, SDL_SCANCODE_S, INTNAME("S")},
++  { KID_D, SDL_SCANCODE_D, INTNAME("D")},
++  { KID_F, SDL_SCANCODE_F, INTNAME("F")},
++  { KID_G, SDL_SCANCODE_G, INTNAME("G")},
++  { KID_H, SDL_SCANCODE_H, INTNAME("H")},
++  { KID_J, SDL_SCANCODE_J, INTNAME("J")},
++  { KID_K, SDL_SCANCODE_K, INTNAME("K")},
++  { KID_L, SDL_SCANCODE_L, INTNAME("L")},
++  { KID_SEMICOLON, SDL_SCANCODE_SEMICOLON, INTNAME(";")},
++  { KID_APOSTROPHE, SDL_SCANCODE_APOSTROPHE, INTNAME("'")},
+ 
+ // 3rd alpha row
+-  { KID_Z               , SDLK_z,   INTNAME("Z")},
+-  { KID_X               , SDLK_x,   INTNAME("X")},
+-  { KID_C               , SDLK_c,   INTNAME("C")},
+-  { KID_V               , SDLK_v,   INTNAME("V")},
+-  { KID_B               , SDLK_b,   INTNAME("B")},
+-  { KID_N               , SDLK_n,   INTNAME("N")},
+-  { KID_M               , SDLK_m,   INTNAME("M")},
+-  { KID_COMMA           , SDLK_COMMA,   INTNAME(",")},
+-  { KID_PERIOD          , SDLK_PERIOD,   INTNAME(".")},
+-  { KID_SLASH           , SDLK_SLASH,   INTNAME("/")},
+-
+-// row with F-keys                     
+-  { KID_F1              , SDLK_F1,   INTNAME("F1")},
+-  { KID_F2              , SDLK_F2,   INTNAME("F2")},
+-  { KID_F3              , SDLK_F3,   INTNAME("F3")},
+-  { KID_F4              , SDLK_F4,   INTNAME("F4")},
+-  { KID_F5              , SDLK_F5,   INTNAME("F5")},
+-  { KID_F6              , SDLK_F6,   INTNAME("F6")},
+-  { KID_F7              , SDLK_F7,   INTNAME("F7")},
+-  { KID_F8              , SDLK_F8,   INTNAME("F8")},
+-  { KID_F9              , SDLK_F9,   INTNAME("F9")},
+-  { KID_F10             , SDLK_F10,  INTNAME("F10")},
+-  { KID_F11             , SDLK_F11,  INTNAME("F11")},
+-  { KID_F12             , SDLK_F12,  INTNAME("F12")},
+-                            
+-// extra keys               
+-  { KID_ESCAPE          , SDLK_ESCAPE,   TRANAME("Escape")},
+-  { KID_TILDE           , -1,            TRANAME("Tilde")},
+-  { KID_BACKSPACE       , SDLK_BACKSPACE,     TRANAME("Backspace")},
+-  { KID_TAB             , SDLK_TAB,      TRANAME("Tab")},
+-  { KID_CAPSLOCK        , SDLK_CAPSLOCK,  TRANAME("Caps Lock")},
+-  { KID_ENTER           , SDLK_RETURN,   TRANAME("Enter")},
+-  { KID_SPACE           , SDLK_SPACE,    TRANAME("Space")},
+-                                            
+-// modifier keys                            
+-  { KID_LSHIFT          , SDLK_LSHIFT  , TRANAME("Left Shift")},
+-  { KID_RSHIFT          , SDLK_RSHIFT  , TRANAME("Right Shift")},
+-  { KID_LCONTROL        , SDLK_LCTRL, TRANAME("Left Control")},
+-  { KID_RCONTROL        , SDLK_RCTRL, TRANAME("Right Control")},
+-  { KID_LALT            , SDLK_LALT   , TRANAME("Left Alt")},
+-  { KID_RALT            , SDLK_RALT   , TRANAME("Right Alt")},
+-                            
+-// navigation keys          
+-  { KID_ARROWUP         , SDLK_UP,       TRANAME("Arrow Up")},
+-  { KID_ARROWDOWN       , SDLK_DOWN,     TRANAME("Arrow Down")},
+-  { KID_ARROWLEFT       , SDLK_LEFT,     TRANAME("Arrow Left")},
+-  { KID_ARROWRIGHT      , SDLK_RIGHT,    TRANAME("Arrow Right")},
+-  { KID_INSERT          , SDLK_INSERT,   TRANAME("Insert")},
+-  { KID_DELETE          , SDLK_DELETE,   TRANAME("Delete")},
+-  { KID_HOME            , SDLK_HOME,     TRANAME("Home")},
+-  { KID_END             , SDLK_END,      TRANAME("End")},
+-  { KID_PAGEUP          , SDLK_PAGEUP,    TRANAME("Page Up")},
+-  { KID_PAGEDOWN        , SDLK_PAGEDOWN,     TRANAME("Page Down")},
+-  { KID_PRINTSCR        , SDLK_PRINTSCREEN, TRANAME("Print Screen")},
+-  { KID_SCROLLLOCK      , SDLK_SCROLLLOCK,   TRANAME("Scroll Lock")},
+-  { KID_PAUSE           , SDLK_PAUSE,    TRANAME("Pause")},
+-                            
+-// numpad numbers           
+-  { KID_NUM0            , SDLK_KP_0, INTNAME("Num 0")},
+-  { KID_NUM1            , SDLK_KP_1, INTNAME("Num 1")},
+-  { KID_NUM2            , SDLK_KP_2, INTNAME("Num 2")},
+-  { KID_NUM3            , SDLK_KP_3, INTNAME("Num 3")},
+-  { KID_NUM4            , SDLK_KP_4, INTNAME("Num 4")},
+-  { KID_NUM5            , SDLK_KP_5, INTNAME("Num 5")},
+-  { KID_NUM6            , SDLK_KP_6, INTNAME("Num 6")},
+-  { KID_NUM7            , SDLK_KP_7, INTNAME("Num 7")},
+-  { KID_NUM8            , SDLK_KP_8, INTNAME("Num 8")},
+-  { KID_NUM9            , SDLK_KP_9, INTNAME("Num 9")},
+-  { KID_NUMDECIMAL      , SDLK_KP_PERIOD, INTNAME("Num .")},
+-                            
+-// numpad gray keys         
+-  { KID_NUMLOCK         , SDLK_NUMLOCKCLEAR,     INTNAME("Num Lock")},
+-  { KID_NUMSLASH        , SDLK_KP_DIVIDE,   INTNAME("Num /")},
+-  { KID_NUMMULTIPLY     , SDLK_KP_MULTIPLY, INTNAME("Num *")},
+-  { KID_NUMMINUS        , SDLK_KP_MINUS,    INTNAME("Num -")},
+-  { KID_NUMPLUS         , SDLK_KP_PLUS,     INTNAME("Num +")},
+-  { KID_NUMENTER        , SDLK_KP_ENTER,    TRANAME("Num Enter")},
++  { KID_Z, SDL_SCANCODE_Z, INTNAME("Z")},
++  { KID_X, SDL_SCANCODE_X, INTNAME("X")},
++  { KID_C, SDL_SCANCODE_C, INTNAME("C")},
++  { KID_V, SDL_SCANCODE_V, INTNAME("V")},
++  { KID_B, SDL_SCANCODE_B, INTNAME("B")},
++  { KID_N, SDL_SCANCODE_N, INTNAME("N")},
++  { KID_M, SDL_SCANCODE_M, INTNAME("M")},
++  { KID_COMMA, SDL_SCANCODE_COMMA, INTNAME(",")},
++  { KID_PERIOD, SDL_SCANCODE_PERIOD, INTNAME(".")},
++  { KID_SLASH, SDL_SCANCODE_SLASH, INTNAME("/")},
++
++// row with F-keys
++  { KID_F1, SDL_SCANCODE_F1, INTNAME("F1")},
++  { KID_F2, SDL_SCANCODE_F2, INTNAME("F2")},
++  { KID_F3, SDL_SCANCODE_F3, INTNAME("F3")},
++  { KID_F4, SDL_SCANCODE_F4, INTNAME("F4")},
++  { KID_F5, SDL_SCANCODE_F5, INTNAME("F5")},
++  { KID_F6, SDL_SCANCODE_F6, INTNAME("F6")},
++  { KID_F7, SDL_SCANCODE_F7, INTNAME("F7")},
++  { KID_F8, SDL_SCANCODE_F8, INTNAME("F8")},
++  { KID_F9, SDL_SCANCODE_F9, INTNAME("F9")},
++  { KID_F10, SDL_SCANCODE_F10, INTNAME("F10")},
++  { KID_F11, SDL_SCANCODE_F11, INTNAME("F11")},
++  { KID_F12, SDL_SCANCODE_F12, INTNAME("F12")},
++
++// extra keys
++  { KID_ESCAPE, SDL_SCANCODE_ESCAPE, TRANAME("Escape")},
++  { KID_TILDE, SDL_SCANCODE_GRAVE, TRANAME("Tilde")},
++  { KID_BACKSPACE, SDL_SCANCODE_BACKSPACE, TRANAME("Backspace")},
++  { KID_TAB, SDL_SCANCODE_TAB, TRANAME("Tab")},
++  { KID_CAPSLOCK, SDL_SCANCODE_CAPSLOCK, TRANAME("Caps Lock")},
++  { KID_ENTER, SDL_SCANCODE_RETURN, TRANAME("Enter")},
++  { KID_SPACE, SDL_SCANCODE_SPACE, TRANAME("Space")},
++
++// modifier keys
++  { KID_LSHIFT, SDL_SCANCODE_LSHIFT, TRANAME("Left Shift")},
++  { KID_RSHIFT, SDL_SCANCODE_RSHIFT, TRANAME("Right Shift")},
++  { KID_LCONTROL, SDL_SCANCODE_LCTRL, TRANAME("Left Control")},
++  { KID_RCONTROL, SDL_SCANCODE_RCTRL, TRANAME("Right Control")},
++  { KID_LALT, SDL_SCANCODE_LALT, TRANAME("Left Alt")},
++  { KID_RALT, SDL_SCANCODE_RALT, TRANAME("Right Alt")},
++
++// navigation keys
++  { KID_ARROWUP, SDL_SCANCODE_UP, TRANAME("Arrow Up")},
++  { KID_ARROWDOWN, SDL_SCANCODE_DOWN, TRANAME("Arrow Down")},
++  { KID_ARROWLEFT, SDL_SCANCODE_LEFT, TRANAME("Arrow Left")},
++  { KID_ARROWRIGHT, SDL_SCANCODE_RIGHT, TRANAME("Arrow Right")},
++  { KID_INSERT, SDL_SCANCODE_INSERT, TRANAME("Insert")},
++  { KID_DELETE, SDL_SCANCODE_DELETE, TRANAME("Delete")},
++  { KID_HOME, SDL_SCANCODE_HOME, TRANAME("Home")},
++  { KID_END, SDL_SCANCODE_END, TRANAME("End")},
++  { KID_PAGEUP, SDL_SCANCODE_PAGEUP, TRANAME("Page Up")},
++  { KID_PAGEDOWN, SDL_SCANCODE_PAGEDOWN, TRANAME("Page Down")},
++  { KID_PRINTSCR, SDL_SCANCODE_PRINTSCREEN, TRANAME("Print Screen")},
++  { KID_SCROLLLOCK, SDL_SCANCODE_SCROLLLOCK, TRANAME("Scroll Lock")},
++  { KID_PAUSE, SDL_SCANCODE_PAUSE, TRANAME("Pause")},
++
++// numpad numbers
++  { KID_NUM0, SDL_SCANCODE_KP_0, INTNAME("Num 0")},
++  { KID_NUM1, SDL_SCANCODE_KP_1, INTNAME("Num 1")},
++  { KID_NUM2, SDL_SCANCODE_KP_2, INTNAME("Num 2")},
++  { KID_NUM3, SDL_SCANCODE_KP_3, INTNAME("Num 3")},
++  { KID_NUM4, SDL_SCANCODE_KP_4, INTNAME("Num 4")},
++  { KID_NUM5, SDL_SCANCODE_KP_5, INTNAME("Num 5")},
++  { KID_NUM6, SDL_SCANCODE_KP_6, INTNAME("Num 6")},
++  { KID_NUM7, SDL_SCANCODE_KP_7, INTNAME("Num 7")},
++  { KID_NUM8, SDL_SCANCODE_KP_8, INTNAME("Num 8")},
++  { KID_NUM9, SDL_SCANCODE_KP_9, INTNAME("Num 9")},
++  { KID_NUMDECIMAL, SDL_SCANCODE_KP_PERIOD, INTNAME("Num .")},
++
++// numpad gray keys
++  { KID_NUMLOCK, SDL_SCANCODE_NUMLOCKCLEAR, INTNAME("Num Lock")},
++  { KID_NUMSLASH, SDL_SCANCODE_KP_DIVIDE, INTNAME("Num /")},
++  { KID_NUMMULTIPLY, SDL_SCANCODE_KP_MULTIPLY, INTNAME("Num *")},
++  { KID_NUMMINUS, SDL_SCANCODE_KP_MINUS, INTNAME("Num -")},
++  { KID_NUMPLUS, SDL_SCANCODE_KP_PLUS, INTNAME("Num +")},
++  { KID_NUMENTER, SDL_SCANCODE_KP_ENTER, TRANAME("Num Enter")},
+ 
+ // mouse buttons
+-  { KID_MOUSE1          , -1, TRANAME("Mouse Button 1")},
+-  { KID_MOUSE2          , -1, TRANAME("Mouse Button 2")},
+-  { KID_MOUSE3          , -1, TRANAME("Mouse Button 3")},
+-  { KID_MOUSE4          , -1, TRANAME("Mouse Button 4")},
+-  { KID_MOUSE5          , -1, TRANAME("Mouse Button 5")},
+-  { KID_MOUSEWHEELUP    , -1, TRANAME("Mouse Wheel Up")},
+-  { KID_MOUSEWHEELDOWN  , -1, TRANAME("Mouse Wheel Down")},
++  { KID_MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 1")},
++  { KID_MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 2")},
++  { KID_MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 3")},
++  { KID_MOUSE4, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 4")},
++  { KID_MOUSE5, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 5")},
++  { KID_MOUSEWHEELUP, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Up")},
++  { KID_MOUSEWHEELDOWN, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Down")},
+ 
+ // 2nd mouse buttons
+-  { KID_2MOUSE1         , -1, TRANAME("2nd Mouse Button 1")},
+-  { KID_2MOUSE2         , -1, TRANAME("2nd Mouse Button 2")},
+-  { KID_2MOUSE3         , -1, TRANAME("2nd Mouse Button 3")},
++  { KID_2MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 1")},
++  { KID_2MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 2")},
++  { KID_2MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 3")},
+ 
+ };
+ 
+@@ -233,12 +233,13 @@ static void MakeConversionTables(void)
+     const KeyConversion &kc = _akcKeys[iKey];
+ 
+     // get codes
+-    const INDEX iKID  = kc.kc_iKID;
+-    //INDEX iScan = kc.kc_iScanCode;
+-    const SDL_Keycode iVirt = kc.kc_iVirtKey;
++    const INDEX iKID = kc.kc_iKID;
++    const SDL_Scancode iScan = kc.kc_iScanCode;
+ 
+-    if (iVirt>=0) {
+-      _aiScancodeToKid[SDL_GetScancodeFromKey(iVirt)] = iKID;
++    // Scancodes identify physical keys, independently of the active layout.
++    if (iScan != SDL_SCANCODE_UNKNOWN) {
++      ASSERT(_aiScancodeToKid[iScan] == -1);
++      _aiScancodeToKid[iScan] = iKID;
+     }
+   }
+ 
+@@ -267,7 +268,7 @@ static void SetKeyFromEvent(const SDL_Event *event, const BOOL bDown)
+   ASSERT((event->type == SDL_KEYUP) || (event->type == SDL_KEYDOWN));
+ 
+   if ( (event->key.keysym.mod & KMOD_CTRL) &&
+-       (event->key.keysym.sym == SDLK_g) &&
++       (event->key.keysym.scancode == SDL_SCANCODE_G) &&
+        (event->type == SDL_KEYDOWN) &&
+        (inp_bSDLPermitCtrlG) )
+   {
+@@ -725,32 +726,15 @@ void CInput::GetInput(BOOL bPreScan)
+     // clear button's buffer
+     memset( inp_ubButtonsBuffer, 0, sizeof( inp_ubButtonsBuffer));
+ 
+-    const Uint8 *keystate = SDL_GetKeyboardState(NULL);
+     // for each Key
+     for (INDEX iKey=0; iKey<static_cast<INDEX>(ARRAYCOUNT(_akcKeys)); iKey++) {
+       const KeyConversion &kc = _akcKeys[iKey];
+       // get codes
+-      INDEX iKID  = kc.kc_iKID;
+-      //INDEX iScan = kc.kc_iScanCode;
+-      INDEX iVirt = kc.kc_iVirtKey;
+-      // if reading async keystate
+-      if (0/*inp_iKeyboardReadingMethod==0*/) {
+-        // if there is a valid virtkey
+-        if (iVirt>=0) {
+-          // is state is pressed
+-          if (keystate[SDL_GetScancodeFromKey((SDL_Keycode)iVirt)]) {
+-            // mark it as pressed
+-            inp_ubButtonsBuffer[iKID] = 0xFF;
+-          }
+-        }
+-      }
+-      else
+-      {
+-        // if snooped that key is pressed
+-        if (_abKeysPressed[iKID]) {
+-          // mark it as pressed
+-          inp_ubButtonsBuffer[iKID] = 0xFF;
+-        }
++      const INDEX iKID = kc.kc_iKID;
++      // if snooped that key is pressed
++      if (_abKeysPressed[iKID]) {
++        // mark it as pressed
++        inp_ubButtonsBuffer[iKID] = 0xFF;
+       }
+     }
+   }
+diff --git a/SamTFE/Sources/Engine/Graphics/Adapter.cpp b/SamTFE/Sources/Engine/Graphics/Adapter.cpp
+index e803f0a..9d00426 100644
+--- a/SamTFE/Sources/Engine/Graphics/Adapter.cpp
++++ b/SamTFE/Sources/Engine/Graphics/Adapter.cpp
+@@ -186,6 +186,12 @@ void CGfxLibrary::InitAPIs(void)
+   VkInstanceCreateInfo instanceInfo = {};
+   instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+   instanceInfo.pApplicationInfo = &tempAppInfo;
++#ifdef __APPLE__
++  const char *aszPortabilityExtensions[] = { "VK_KHR_portability_enumeration" };
++  instanceInfo.enabledExtensionCount = 1;
++  instanceInfo.ppEnabledExtensionNames = aszPortabilityExtensions;
++  instanceInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
++#endif
+   VkResult r = vkCreateInstance(&instanceInfo, nullptr, &tempVkInstance);
+   if (r != VK_SUCCESS)
+   {
+@@ -596,4 +602,3 @@ void CDS_ResetMode(void)
+   CPrintF(TRANSV("  CDS: mode reset to original desktop settings\n"));
+ #endif
+ }
+-
+diff --git a/SamTFE/Sources/Engine/Graphics/Gfx_OpenGL.cpp b/SamTFE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
+index adcfbad..c7f8de7 100644
+--- a/SamTFE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
++++ b/SamTFE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
+@@ -364,6 +364,8 @@ void CGfxLibrary::InitContext_OGL(void)
+ 
+   // test for clamp to edge
+   TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_EXT_texture_edge_clamp");
++  // macOS exposes GL_CLAMP_TO_EDGE via the SGIS alias, not the EXT one.
++  TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_SGIS_texture_edge_clamp");
+ 
+   // test for clip volume hint
+   TestExtension_OGL( GLF_EXT_CLIPHINT, "GL_EXT_clip_volume_hint");
+diff --git a/SamTFE/Sources/Engine/Graphics/Gfx_Vulkan.cpp b/SamTFE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
+index 9987ddb..58f84a6 100644
+--- a/SamTFE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
++++ b/SamTFE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
+@@ -199,11 +199,19 @@ BOOL SvkMain::InitDriver_Vulkan()
+   }
+   // Instance Extensions
+   CPrintF("Vulkan: Instance Extensions:\n");
++  BOOL bPortabilityEnumeration = FALSE;
+   for (uint32_t i = 0; i < instance_extension_count; i++) {
+     VkExtensionProperties *props = &vk_props[i];
+     CPrintF("      %-40s",(const char*)props->extensionName);
+     gl_VkInstanceExtensions[i] = (const char*)props->extensionName;
+     CPrintF(" : extension revision %d\n", props->specVersion);
++    if (strcmp(props->extensionName, "VK_KHR_portability_enumeration") == 0) {
++      bPortabilityEnumeration = TRUE;
++    }
++  }
++  // Required by MoltenVK when enumerating its portability-subset device.
++  if (bPortabilityEnumeration) {
++    instanceInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+   }
+ 
+ #if SVK_ENABLE_VALIDATION
+@@ -275,8 +283,15 @@ BOOL SvkMain::InitDriver_Vulkan()
+ 
+   if (gl_VkPhysDeviceExtensions.Count() == 0)
+   {
++#ifdef __APPLE__
++    // MoltenVK requires applications to enable this extension when it is offered.
++    gl_VkPhysDeviceExtensions.New(2);
++    gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
++    gl_VkPhysDeviceExtensions[1] = "VK_KHR_portability_subset";
++#else
+     gl_VkPhysDeviceExtensions.New(1);
+     gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
++#endif
+   }
+ 
+   CPrintF("Vulkan: Try PickPhysicalDevice...\n");
+diff --git a/SamTFE/Sources/Engine/World/WorldCollisionGrid.cpp b/SamTFE/Sources/Engine/World/WorldCollisionGrid.cpp
+index 6261ab8..08de1c4 100644
+--- a/SamTFE/Sources/Engine/World/WorldCollisionGrid.cpp
++++ b/SamTFE/Sources/Engine/World/WorldCollisionGrid.cpp
+@@ -57,6 +57,13 @@ static inline void BoxToGrid(
+   iMinZ = (Isinf(fMinZ))?INDEX(GRID_MIN):Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
+   iMaxX = (Isinf(fMaxX))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
+   iMaxZ = (Isinf(fMaxZ))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
++#elif defined(__aarch64__)
++  // AArch64 float-to-int conversion saturates infinities to INT_MAX, which would
++  // make the grid loop over all cells. Use the same single-cell fallback as ARM32.
++  iMinX = (isfinite(fMinX))?Clamp(INDEX(floor(fMinX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMinZ = (isfinite(fMinZ))?Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMaxX = (isfinite(fMaxX))?Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMaxZ = (isfinite(fMaxZ))?Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
+ #else
+   iMinX = INDEX(floor(fMinX/GRID_CELLSIZE));
+   iMinZ = INDEX(floor(fMinZ/GRID_CELLSIZE));
+diff --git a/SamTFE/Sources/GameMP/Game.cpp b/SamTFE/Sources/GameMP/Game.cpp
+index 025a6e9..2d86043 100644
+--- a/SamTFE/Sources/GameMP/Game.cpp
++++ b/SamTFE/Sources/GameMP/Game.cpp
+@@ -3062,6 +3062,14 @@ CTFileName CGame::GetQuickSaveName(BOOL bSave)
+ 
+ void CGame::GameMainLoop(void)
+ {
++  // Let the in-game Game Options menu change the violence type immediately.
++  if (gm_bGameOn) {
++    CSessionProperties *psp = (CSessionProperties *)_pNetwork->GetSessionProperties();
++    if (psp != NULL && psp->sp_bSinglePlayer) {
++      psp->sp_iBlood = Clamp(gam_iBlood, (INDEX)0, (INDEX)3);
++      psp->sp_bGibs = gam_bGibs;
++    }
++  }
+   if (gam_bQuickSave && GetSP()->sp_gmGameMode!=CSessionProperties::GM_FLYOVER) {
+     if (gam_bQuickSave==2) {
+       _tvMenuQuickSave = _pTimer->GetHighPrecisionTimer();
+diff --git a/SamTFE/Sources/SeriousSam/Menu.cpp b/SamTFE/Sources/SeriousSam/Menu.cpp
+index 55d55aa..4536747 100644
+--- a/SamTFE/Sources/SeriousSam/Menu.cpp
++++ b/SamTFE/Sources/SeriousSam/Menu.cpp
+@@ -496,6 +496,7 @@ CMGButton mgPlayerProfileOptions;
+ CMGButton mgNetworkOptions;
+ CMGButton mgCustomOptions;
+ CMGButton mgAddonOptions;
++CMGButton mgGameOptions;
+ 
+ // -------- Video options menu
+ CVideoOptionsMenu gmVideoOptionsMenu;
+@@ -1968,6 +1969,14 @@ void StartSinglePlayerGameOptions(void)
+   gmVarMenu.gm_pgmParentMenu = &gmSinglePlayerMenu;
+ }
+ 
++void StartGameOptionsFromOptionsMenu(void)
++{
++  mgVarTitle.mg_strText = TRANS("GAME OPTIONS");
++  gmVarMenu.gm_fnmMenuCFG = CTFILENAME("Scripts\\Menu\\SPOptions.cfg");
++  ChangeToMenu( &gmVarMenu);
++  gmVarMenu.gm_pgmParentMenu = &gmOptionsMenu;
++}
++
+ 
+ void StartGameOptionsFromNetwork(void)
+ {
+@@ -5016,7 +5025,7 @@ void COptionsMenu::Initialize_t(void)
+ 
+   mgVideoOptions.mg_bfsFontSize = BFS_LARGE;
+   mgVideoOptions.mg_boxOnScreen = BoxBigRow(0.0f, _fGlobalButtonAdjuster);
+-  mgVideoOptions.mg_pmgUp = &mgAddonOptions;
++  mgVideoOptions.mg_pmgUp = &mgGameOptions;
+   mgVideoOptions.mg_pmgDown = &mgAudioOptions;
+   mgVideoOptions.mg_strText = TRANS("VIDEO OPTIONS");
+   mgVideoOptions.mg_strTip = TRANS("set video mode and driver");
+@@ -5062,11 +5071,20 @@ void COptionsMenu::Initialize_t(void)
+   mgAddonOptions.mg_bfsFontSize = BFS_LARGE;
+   mgAddonOptions.mg_boxOnScreen = BoxBigRow(5, _fGlobalButtonAdjuster);
+   mgAddonOptions.mg_pmgUp = &mgCustomOptions;
+-  mgAddonOptions.mg_pmgDown = &mgVideoOptions;
++  mgAddonOptions.mg_pmgDown = &mgGameOptions;
+   mgAddonOptions.mg_strText = TRANS("EXECUTE ADDON");
+   mgAddonOptions.mg_strTip = TRANS("choose from list of addons to execute");
+   gm_lhGadgets.AddTail( mgAddonOptions.mg_lnNode);
+   mgAddonOptions.mg_pActivatedFunction = &StartAddonsLoadMenu;
++
++  mgGameOptions.mg_bfsFontSize = BFS_LARGE;
++  mgGameOptions.mg_boxOnScreen = BoxBigRow(6, _fGlobalButtonAdjuster);
++  mgGameOptions.mg_pmgUp = &mgAddonOptions;
++  mgGameOptions.mg_pmgDown = &mgVideoOptions;
++  mgGameOptions.mg_strText = TRANS("GAME OPTIONS");
++  mgGameOptions.mg_strTip = TRANS("change gameplay options");
++  gm_lhGadgets.AddTail( mgGameOptions.mg_lnNode);
++  mgGameOptions.mg_pActivatedFunction = &StartGameOptionsFromOptionsMenu;
+ }
+ 
+ 
+diff --git a/SamTFE/Sources/SeriousSam/SeriousSam.cpp b/SamTFE/Sources/SeriousSam/SeriousSam.cpp
+index 9437bc4..aacc586 100644
+--- a/SamTFE/Sources/SeriousSam/SeriousSam.cpp
++++ b/SamTFE/Sources/SeriousSam/SeriousSam.cpp
+@@ -1453,7 +1453,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int
+             // !!! FIXME: rcg11162001 This sucks.
+             // FIXME: DG: we could use SDL_SCANCODE_GRAVE ?
+         #ifdef PLATFORM_UNIX
+-        (msg.wParam == SDLK_BACKQUOTE
++        (msg.scancode == SDL_SCANCODE_GRAVE
+         #else
+         (MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
+         #endif
+@@ -1512,7 +1512,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int
+           (msg.wParam==VK_F1 ||
+             // !!! FIXME: ugly.
+             #ifdef PLATFORM_UNIX
+-              msg.wParam == SDLK_BACKQUOTE
++              msg.scancode == SDL_SCANCODE_GRAVE
+             #else
+               MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
+             #endif
+diff --git a/SamTSE/Scripts/Menu/GameOptions.cfg b/SamTSE/Scripts/Menu/GameOptions.cfg
+index 188489a..15c15a2 100644
+--- a/SamTSE/Scripts/Menu/GameOptions.cfg
++++ b/SamTSE/Scripts/Menu/GameOptions.cfg
+@@ -257,6 +257,22 @@ Gadget:
+ Type:   Separator
+ 
+ 
++
++//
++Gadget: TTRS Blood and gore
++Type:   Toggle
++Tip:    TTRS choose appearance of blood and gore
++Var:    gam_iBlood
++
++String: TTRS None
++Value:  0
++String: TTRS Green
++Value:  1
++String: TTRS Red
++Value:  2
++String: TTRS Hippie
++Value:  3
++
+ //
+ Gadget: TTRS Gibs
+ Type:   Toggle
+diff --git a/SamTSE/Scripts/Menu/SPOptions.cfg b/SamTSE/Scripts/Menu/SPOptions.cfg
+index 57b5b47..4f904f4 100644
+--- a/SamTSE/Scripts/Menu/SPOptions.cfg
++++ b/SamTSE/Scripts/Menu/SPOptions.cfg
+@@ -1,9 +1,26 @@
++
++//
++Gadget: TTRS Blood and gore
++Type:   Toggle
++Tip:    TTRS choose appearance of blood and gore
++Var:    gam_iBlood
++InGame: Yes
++
++String: TTRS None
++Value:  0
++String: TTRS Green
++Value:  1
++String: TTRS Red
++Value:  2
++String: TTRS Hippie
++Value:  3
++
+ //
+ Gadget: TTRS Gibs
+ Type:   Toggle
+ Tip:    TTRS enable/disable gibbing of enemies and players
+ Var:    gam_bGibs
+-InGame: No
++InGame: Yes
+ 
+ String: TTRS No
+ Value:  0
+diff --git a/SamTSE/Sources/CMakeLists.txt b/SamTSE/Sources/CMakeLists.txt
+index 6f10e48..45ebdb2 100644
+--- a/SamTSE/Sources/CMakeLists.txt
++++ b/SamTSE/Sources/CMakeLists.txt
+@@ -196,10 +196,10 @@ endif()
+ if(APPLE)
+     set(MACOSX TRUE)
+     if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
+-      set(RPATH_SETTINGS "-rpath,$ORIGIN")
++      set(RPATH_SETTINGS "-rpath,@loader_path")
+       message(STATUS "Using cmake generator 'Unix Makefiles'")
+     elseif(CMAKE_GENERATOR STREQUAL "Ninja")
+-      set(RPATH_SETTINGS "-rpath=/tmp")     
++      set(RPATH_SETTINGS "-rpath,@loader_path")
+       message(STATUS "Using cmake generator 'Ninja'")
+     else()
+         message(FATAL_ERROR "Unknown cmake generator")
+@@ -417,7 +417,10 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+ 		add_compile_options(-fsigned-char)
+ 	endif()
+     if(NOT PYRA AND NOT PANDORA AND ${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm*")
+-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm.*|ARM.*)")  # 32bit
++        if(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
++            # Apple Silicon is 64-bit: keep Clang's defaults instead of treating "arm64" as 32-bit ARM.
++            message(STATUS "macOS arm64, using Apple Silicon defaults")
++        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm.*|ARM.*)")  # 32bit
+             add_compile_options(-march=armv8-a+crc)
+ 		    add_compile_options(-mfpu=neon-fp-armv8)
+             if(RPI4) 
+@@ -460,10 +463,6 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+             set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_C_FLAGS_MINSIZEREL "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -Os -marm -ffast-math")
+-        elseif(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+-            set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_C_FLAGS_MINSIZEREL "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+         else()
+             set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+             set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+@@ -480,10 +479,6 @@ if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_
+             set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -marm -faligned-new -ffast-math")
+             set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -Os -marm -ffast-math")
+-        elseif(MACOSX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+-            set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+-            set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O0 -fno-unsafe-math-optimizations") ## RAKE! Does -DNDEBUG=1 and -D_NDEBUG=1 mess with RelWithDebInfo?
+-            set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O0 -fno-unsafe-math-optimizations")
+         else()
+             set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations")
+             set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS} -DNDEBUG=1 -D_NDEBUG=1 -g -O2 -fno-delete-null-pointer-checks -fno-unsafe-math-optimizations") ## RAKE! Does -DNDEBUG=1 and -D_NDEBUG=1 mess with RelWithDebInfo?
+diff --git a/SamTSE/Sources/Engine/Base/SDL/SDLEvents.cpp b/SamTSE/Sources/Engine/Base/SDL/SDLEvents.cpp
+index d9bd2bb..c75180c 100644
+--- a/SamTSE/Sources/Engine/Base/SDL/SDLEvents.cpp
++++ b/SamTSE/Sources/Engine/Base/SDL/SDLEvents.cpp
+@@ -61,7 +61,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
+                     msg->message = WM_SYSKEYDOWN;
+                 // deliberate fall through...
+             case SDL_KEYUP:
+-                if (sdlevent.key.keysym.sym == SDLK_BACKQUOTE)
++                if (sdlevent.key.keysym.scancode == SDL_SCANCODE_GRAVE)
+                     msg->unicode = '~';  // !!! FIXME: this is all a hack.
+                 #if defined(PLATFORM_PANDORA) || defined(PPLATFORM_PYRA)
+                 if(sdlevent.key.keysym.sym == SDLK_RSHIFT) {
+@@ -71,6 +71,7 @@ BOOL PeekMessage(MSG *msg, void *hwnd, UINT wMsgFilterMin,
+                 } else
+                 #endif
+                 msg->wParam = sdlevent.key.keysym.sym;
++                msg->scancode = sdlevent.key.keysym.scancode;
+                 return TRUE;
+ 
+             case SDL_TEXTINPUT:
+diff --git a/SamTSE/Sources/Engine/Base/SDL/SDLEvents.h b/SamTSE/Sources/Engine/Base/SDL/SDLEvents.h
+index 297af56..9563556 100644
+--- a/SamTSE/Sources/Engine/Base/SDL/SDLEvents.h
++++ b/SamTSE/Sources/Engine/Base/SDL/SDLEvents.h
+@@ -28,6 +28,7 @@ typedef struct SSAM_SDL_MSG {
+   WPARAM wParam; 
+   LPARAM lParam; 
+   Uint16 unicode;
++  SDL_Scancode scancode;
+ } MSG, *PMSG;
+ 
+ #define PM_REMOVE         37337   // super l33t.  :)
+diff --git a/SamTSE/Sources/Engine/Base/SDL/SDLInput.cpp b/SamTSE/Sources/Engine/Base/SDL/SDLInput.cpp
+index 703786f..ea91402 100644
+--- a/SamTSE/Sources/Engine/Base/SDL/SDLInput.cpp
++++ b/SamTSE/Sources/Engine/Base/SDL/SDLInput.cpp
+@@ -71,7 +71,7 @@ extern INDEX inp_ctJoysticksAllowed;
+ 
+ NOTE: Two different types of key codes are used here:
+   1) kid - engine internal type - defined in KeyNames.h
+-  2) virtkey - virtual key codes used by SDL.
++  2) scancode - physical SDL key codes, independent of keyboard layout.
+ 
+ */
+ 
+@@ -83,149 +83,149 @@ NOTE: Two different types of key codes are used here:
+ // basic key conversion table
+ struct KeyConversion {
+   INDEX kc_iKID;
+-  SDL_Keycode kc_iVirtKey;
++  SDL_Scancode kc_iScanCode;
+   const char *kc_strName;
+   const char *kc_strNameTrans;
+ };
+ 
+ static const KeyConversion _akcKeys[] = {
+ // reserved for 'no-key-pressed'
+-  { KID_NONE, -1, TRANAME("None")},
++  { KID_NONE, SDL_SCANCODE_UNKNOWN, TRANAME("None")},
+ 
+ // numbers row
+-  { KID_1               , SDLK_1,      INTNAME("1")},
+-  { KID_2               , SDLK_2,      INTNAME("2")},
+-  { KID_3               , SDLK_3,      INTNAME("3")},
+-  { KID_4               , SDLK_4,      INTNAME("4")},
+-  { KID_5               , SDLK_5,      INTNAME("5")},
+-  { KID_6               , SDLK_6,      INTNAME("6")},
+-  { KID_7               , SDLK_7,      INTNAME("7")},
+-  { KID_8               , SDLK_8,      INTNAME("8")},
+-  { KID_9               , SDLK_9,      INTNAME("9")},
+-  { KID_0               , SDLK_0,      INTNAME("0")},
+-  { KID_MINUS           , SDLK_MINUS,  INTNAME("-")},
+-  { KID_EQUALS          , SDLK_EQUALS, INTNAME("=")},
+-                            
+-// 1st alpha row            
+-  { KID_Q               , SDLK_q, INTNAME("Q")},
+-  { KID_W               , SDLK_w, INTNAME("W")},
+-  { KID_E               , SDLK_e, INTNAME("E")},
+-  { KID_R               , SDLK_r, INTNAME("R")},
+-  { KID_T               , SDLK_t, INTNAME("T")},
+-  { KID_Y               , SDLK_y, INTNAME("Y")},
+-  { KID_U               , SDLK_u, INTNAME("U")},
+-  { KID_I               , SDLK_i, INTNAME("I")},
+-  { KID_O               , SDLK_o, INTNAME("O")},
+-  { KID_P               , SDLK_p, INTNAME("P")},
+-  { KID_LBRACKET        , SDLK_RIGHTPAREN, INTNAME("[")},
+-  { KID_RBRACKET        , SDLK_RIGHTPAREN, INTNAME("]")},
+-  { KID_BACKSLASH       , SDLK_BACKSLASH,  INTNAME("\\")},
+-
+-// 2nd alpha row            
+-  { KID_A               , SDLK_a,   INTNAME("A")},
+-  { KID_S               , SDLK_s,   INTNAME("S")},
+-  { KID_D               , SDLK_d,   INTNAME("D")},
+-  { KID_F               , SDLK_f,   INTNAME("F")},
+-  { KID_G               , SDLK_g,   INTNAME("G")},
+-  { KID_H               , SDLK_h,   INTNAME("H")},
+-  { KID_J               , SDLK_j,   INTNAME("J")},
+-  { KID_K               , SDLK_k,   INTNAME("K")},
+-  { KID_L               , SDLK_l,   INTNAME("L")},
+-  { KID_SEMICOLON       , SDLK_SEMICOLON,   INTNAME(";")},
+-  { KID_APOSTROPHE      , SDLK_QUOTE,       INTNAME("'")},
++  { KID_1, SDL_SCANCODE_1, INTNAME("1")},
++  { KID_2, SDL_SCANCODE_2, INTNAME("2")},
++  { KID_3, SDL_SCANCODE_3, INTNAME("3")},
++  { KID_4, SDL_SCANCODE_4, INTNAME("4")},
++  { KID_5, SDL_SCANCODE_5, INTNAME("5")},
++  { KID_6, SDL_SCANCODE_6, INTNAME("6")},
++  { KID_7, SDL_SCANCODE_7, INTNAME("7")},
++  { KID_8, SDL_SCANCODE_8, INTNAME("8")},
++  { KID_9, SDL_SCANCODE_9, INTNAME("9")},
++  { KID_0, SDL_SCANCODE_0, INTNAME("0")},
++  { KID_MINUS, SDL_SCANCODE_MINUS, INTNAME("-")},
++  { KID_EQUALS, SDL_SCANCODE_EQUALS, INTNAME("=")},
++
++// 1st alpha row
++  { KID_Q, SDL_SCANCODE_Q, INTNAME("Q")},
++  { KID_W, SDL_SCANCODE_W, INTNAME("W")},
++  { KID_E, SDL_SCANCODE_E, INTNAME("E")},
++  { KID_R, SDL_SCANCODE_R, INTNAME("R")},
++  { KID_T, SDL_SCANCODE_T, INTNAME("T")},
++  { KID_Y, SDL_SCANCODE_Y, INTNAME("Y")},
++  { KID_U, SDL_SCANCODE_U, INTNAME("U")},
++  { KID_I, SDL_SCANCODE_I, INTNAME("I")},
++  { KID_O, SDL_SCANCODE_O, INTNAME("O")},
++  { KID_P, SDL_SCANCODE_P, INTNAME("P")},
++  { KID_LBRACKET, SDL_SCANCODE_LEFTBRACKET, INTNAME("[")},
++  { KID_RBRACKET, SDL_SCANCODE_RIGHTBRACKET, INTNAME("]")},
++  { KID_BACKSLASH, SDL_SCANCODE_BACKSLASH, INTNAME("\\")},
++
++// 2nd alpha row
++  { KID_A, SDL_SCANCODE_A, INTNAME("A")},
++  { KID_S, SDL_SCANCODE_S, INTNAME("S")},
++  { KID_D, SDL_SCANCODE_D, INTNAME("D")},
++  { KID_F, SDL_SCANCODE_F, INTNAME("F")},
++  { KID_G, SDL_SCANCODE_G, INTNAME("G")},
++  { KID_H, SDL_SCANCODE_H, INTNAME("H")},
++  { KID_J, SDL_SCANCODE_J, INTNAME("J")},
++  { KID_K, SDL_SCANCODE_K, INTNAME("K")},
++  { KID_L, SDL_SCANCODE_L, INTNAME("L")},
++  { KID_SEMICOLON, SDL_SCANCODE_SEMICOLON, INTNAME(";")},
++  { KID_APOSTROPHE, SDL_SCANCODE_APOSTROPHE, INTNAME("'")},
+ 
+ // 3rd alpha row
+-  { KID_Z               , SDLK_z,   INTNAME("Z")},
+-  { KID_X               , SDLK_x,   INTNAME("X")},
+-  { KID_C               , SDLK_c,   INTNAME("C")},
+-  { KID_V               , SDLK_v,   INTNAME("V")},
+-  { KID_B               , SDLK_b,   INTNAME("B")},
+-  { KID_N               , SDLK_n,   INTNAME("N")},
+-  { KID_M               , SDLK_m,   INTNAME("M")},
+-  { KID_COMMA           , SDLK_COMMA,   INTNAME(",")},
+-  { KID_PERIOD          , SDLK_PERIOD,   INTNAME(".")},
+-  { KID_SLASH           , SDLK_SLASH,   INTNAME("/")},
+-
+-// row with F-keys                     
+-  { KID_F1              , SDLK_F1,   INTNAME("F1")},
+-  { KID_F2              , SDLK_F2,   INTNAME("F2")},
+-  { KID_F3              , SDLK_F3,   INTNAME("F3")},
+-  { KID_F4              , SDLK_F4,   INTNAME("F4")},
+-  { KID_F5              , SDLK_F5,   INTNAME("F5")},
+-  { KID_F6              , SDLK_F6,   INTNAME("F6")},
+-  { KID_F7              , SDLK_F7,   INTNAME("F7")},
+-  { KID_F8              , SDLK_F8,   INTNAME("F8")},
+-  { KID_F9              , SDLK_F9,   INTNAME("F9")},
+-  { KID_F10             , SDLK_F10,  INTNAME("F10")},
+-  { KID_F11             , SDLK_F11,  INTNAME("F11")},
+-  { KID_F12             , SDLK_F12,  INTNAME("F12")},
+-                            
+-// extra keys               
+-  { KID_ESCAPE          , SDLK_ESCAPE,   TRANAME("Escape")},
+-  { KID_TILDE           , -1,            TRANAME("Tilde")},
+-  { KID_BACKSPACE       , SDLK_BACKSPACE,     TRANAME("Backspace")},
+-  { KID_TAB             , SDLK_TAB,      TRANAME("Tab")},
+-  { KID_CAPSLOCK        , SDLK_CAPSLOCK,  TRANAME("Caps Lock")},
+-  { KID_ENTER           , SDLK_RETURN,   TRANAME("Enter")},
+-  { KID_SPACE           , SDLK_SPACE,    TRANAME("Space")},
+-                                            
+-// modifier keys                            
+-  { KID_LSHIFT          , SDLK_LSHIFT  , TRANAME("Left Shift")},
+-  { KID_RSHIFT          , SDLK_RSHIFT  , TRANAME("Right Shift")},
+-  { KID_LCONTROL        , SDLK_LCTRL, TRANAME("Left Control")},
+-  { KID_RCONTROL        , SDLK_RCTRL, TRANAME("Right Control")},
+-  { KID_LALT            , SDLK_LALT   , TRANAME("Left Alt")},
+-  { KID_RALT            , SDLK_RALT   , TRANAME("Right Alt")},
+-                            
+-// navigation keys          
+-  { KID_ARROWUP         , SDLK_UP,       TRANAME("Arrow Up")},
+-  { KID_ARROWDOWN       , SDLK_DOWN,     TRANAME("Arrow Down")},
+-  { KID_ARROWLEFT       , SDLK_LEFT,     TRANAME("Arrow Left")},
+-  { KID_ARROWRIGHT      , SDLK_RIGHT,    TRANAME("Arrow Right")},
+-  { KID_INSERT          , SDLK_INSERT,   TRANAME("Insert")},
+-  { KID_DELETE          , SDLK_DELETE,   TRANAME("Delete")},
+-  { KID_HOME            , SDLK_HOME,     TRANAME("Home")},
+-  { KID_END             , SDLK_END,      TRANAME("End")},
+-  { KID_PAGEUP          , SDLK_PAGEUP,    TRANAME("Page Up")},
+-  { KID_PAGEDOWN        , SDLK_PAGEDOWN,     TRANAME("Page Down")},
+-  { KID_PRINTSCR        , SDLK_PRINTSCREEN, TRANAME("Print Screen")},
+-  { KID_SCROLLLOCK      , SDLK_SCROLLLOCK,   TRANAME("Scroll Lock")},
+-  { KID_PAUSE           , SDLK_PAUSE,    TRANAME("Pause")},
+-                            
+-// numpad numbers           
+-  { KID_NUM0            , SDLK_KP_0, INTNAME("Num 0")},
+-  { KID_NUM1            , SDLK_KP_1, INTNAME("Num 1")},
+-  { KID_NUM2            , SDLK_KP_2, INTNAME("Num 2")},
+-  { KID_NUM3            , SDLK_KP_3, INTNAME("Num 3")},
+-  { KID_NUM4            , SDLK_KP_4, INTNAME("Num 4")},
+-  { KID_NUM5            , SDLK_KP_5, INTNAME("Num 5")},
+-  { KID_NUM6            , SDLK_KP_6, INTNAME("Num 6")},
+-  { KID_NUM7            , SDLK_KP_7, INTNAME("Num 7")},
+-  { KID_NUM8            , SDLK_KP_8, INTNAME("Num 8")},
+-  { KID_NUM9            , SDLK_KP_9, INTNAME("Num 9")},
+-  { KID_NUMDECIMAL      , SDLK_KP_PERIOD, INTNAME("Num .")},
+-                            
+-// numpad gray keys         
+-  { KID_NUMLOCK         , SDLK_NUMLOCKCLEAR,     INTNAME("Num Lock")},
+-  { KID_NUMSLASH        , SDLK_KP_DIVIDE,   INTNAME("Num /")},
+-  { KID_NUMMULTIPLY     , SDLK_KP_MULTIPLY, INTNAME("Num *")},
+-  { KID_NUMMINUS        , SDLK_KP_MINUS,    INTNAME("Num -")},
+-  { KID_NUMPLUS         , SDLK_KP_PLUS,     INTNAME("Num +")},
+-  { KID_NUMENTER        , SDLK_KP_ENTER,    TRANAME("Num Enter")},
++  { KID_Z, SDL_SCANCODE_Z, INTNAME("Z")},
++  { KID_X, SDL_SCANCODE_X, INTNAME("X")},
++  { KID_C, SDL_SCANCODE_C, INTNAME("C")},
++  { KID_V, SDL_SCANCODE_V, INTNAME("V")},
++  { KID_B, SDL_SCANCODE_B, INTNAME("B")},
++  { KID_N, SDL_SCANCODE_N, INTNAME("N")},
++  { KID_M, SDL_SCANCODE_M, INTNAME("M")},
++  { KID_COMMA, SDL_SCANCODE_COMMA, INTNAME(",")},
++  { KID_PERIOD, SDL_SCANCODE_PERIOD, INTNAME(".")},
++  { KID_SLASH, SDL_SCANCODE_SLASH, INTNAME("/")},
++
++// row with F-keys
++  { KID_F1, SDL_SCANCODE_F1, INTNAME("F1")},
++  { KID_F2, SDL_SCANCODE_F2, INTNAME("F2")},
++  { KID_F3, SDL_SCANCODE_F3, INTNAME("F3")},
++  { KID_F4, SDL_SCANCODE_F4, INTNAME("F4")},
++  { KID_F5, SDL_SCANCODE_F5, INTNAME("F5")},
++  { KID_F6, SDL_SCANCODE_F6, INTNAME("F6")},
++  { KID_F7, SDL_SCANCODE_F7, INTNAME("F7")},
++  { KID_F8, SDL_SCANCODE_F8, INTNAME("F8")},
++  { KID_F9, SDL_SCANCODE_F9, INTNAME("F9")},
++  { KID_F10, SDL_SCANCODE_F10, INTNAME("F10")},
++  { KID_F11, SDL_SCANCODE_F11, INTNAME("F11")},
++  { KID_F12, SDL_SCANCODE_F12, INTNAME("F12")},
++
++// extra keys
++  { KID_ESCAPE, SDL_SCANCODE_ESCAPE, TRANAME("Escape")},
++  { KID_TILDE, SDL_SCANCODE_GRAVE, TRANAME("Tilde")},
++  { KID_BACKSPACE, SDL_SCANCODE_BACKSPACE, TRANAME("Backspace")},
++  { KID_TAB, SDL_SCANCODE_TAB, TRANAME("Tab")},
++  { KID_CAPSLOCK, SDL_SCANCODE_CAPSLOCK, TRANAME("Caps Lock")},
++  { KID_ENTER, SDL_SCANCODE_RETURN, TRANAME("Enter")},
++  { KID_SPACE, SDL_SCANCODE_SPACE, TRANAME("Space")},
++
++// modifier keys
++  { KID_LSHIFT, SDL_SCANCODE_LSHIFT, TRANAME("Left Shift")},
++  { KID_RSHIFT, SDL_SCANCODE_RSHIFT, TRANAME("Right Shift")},
++  { KID_LCONTROL, SDL_SCANCODE_LCTRL, TRANAME("Left Control")},
++  { KID_RCONTROL, SDL_SCANCODE_RCTRL, TRANAME("Right Control")},
++  { KID_LALT, SDL_SCANCODE_LALT, TRANAME("Left Alt")},
++  { KID_RALT, SDL_SCANCODE_RALT, TRANAME("Right Alt")},
++
++// navigation keys
++  { KID_ARROWUP, SDL_SCANCODE_UP, TRANAME("Arrow Up")},
++  { KID_ARROWDOWN, SDL_SCANCODE_DOWN, TRANAME("Arrow Down")},
++  { KID_ARROWLEFT, SDL_SCANCODE_LEFT, TRANAME("Arrow Left")},
++  { KID_ARROWRIGHT, SDL_SCANCODE_RIGHT, TRANAME("Arrow Right")},
++  { KID_INSERT, SDL_SCANCODE_INSERT, TRANAME("Insert")},
++  { KID_DELETE, SDL_SCANCODE_DELETE, TRANAME("Delete")},
++  { KID_HOME, SDL_SCANCODE_HOME, TRANAME("Home")},
++  { KID_END, SDL_SCANCODE_END, TRANAME("End")},
++  { KID_PAGEUP, SDL_SCANCODE_PAGEUP, TRANAME("Page Up")},
++  { KID_PAGEDOWN, SDL_SCANCODE_PAGEDOWN, TRANAME("Page Down")},
++  { KID_PRINTSCR, SDL_SCANCODE_PRINTSCREEN, TRANAME("Print Screen")},
++  { KID_SCROLLLOCK, SDL_SCANCODE_SCROLLLOCK, TRANAME("Scroll Lock")},
++  { KID_PAUSE, SDL_SCANCODE_PAUSE, TRANAME("Pause")},
++
++// numpad numbers
++  { KID_NUM0, SDL_SCANCODE_KP_0, INTNAME("Num 0")},
++  { KID_NUM1, SDL_SCANCODE_KP_1, INTNAME("Num 1")},
++  { KID_NUM2, SDL_SCANCODE_KP_2, INTNAME("Num 2")},
++  { KID_NUM3, SDL_SCANCODE_KP_3, INTNAME("Num 3")},
++  { KID_NUM4, SDL_SCANCODE_KP_4, INTNAME("Num 4")},
++  { KID_NUM5, SDL_SCANCODE_KP_5, INTNAME("Num 5")},
++  { KID_NUM6, SDL_SCANCODE_KP_6, INTNAME("Num 6")},
++  { KID_NUM7, SDL_SCANCODE_KP_7, INTNAME("Num 7")},
++  { KID_NUM8, SDL_SCANCODE_KP_8, INTNAME("Num 8")},
++  { KID_NUM9, SDL_SCANCODE_KP_9, INTNAME("Num 9")},
++  { KID_NUMDECIMAL, SDL_SCANCODE_KP_PERIOD, INTNAME("Num .")},
++
++// numpad gray keys
++  { KID_NUMLOCK, SDL_SCANCODE_NUMLOCKCLEAR, INTNAME("Num Lock")},
++  { KID_NUMSLASH, SDL_SCANCODE_KP_DIVIDE, INTNAME("Num /")},
++  { KID_NUMMULTIPLY, SDL_SCANCODE_KP_MULTIPLY, INTNAME("Num *")},
++  { KID_NUMMINUS, SDL_SCANCODE_KP_MINUS, INTNAME("Num -")},
++  { KID_NUMPLUS, SDL_SCANCODE_KP_PLUS, INTNAME("Num +")},
++  { KID_NUMENTER, SDL_SCANCODE_KP_ENTER, TRANAME("Num Enter")},
+ 
+ // mouse buttons
+-  { KID_MOUSE1          , -1, TRANAME("Mouse Button 1")},
+-  { KID_MOUSE2          , -1, TRANAME("Mouse Button 2")},
+-  { KID_MOUSE3          , -1, TRANAME("Mouse Button 3")},
+-  { KID_MOUSE4          , -1, TRANAME("Mouse Button 4")},
+-  { KID_MOUSE5          , -1, TRANAME("Mouse Button 5")},
+-  { KID_MOUSEWHEELUP    , -1, TRANAME("Mouse Wheel Up")},
+-  { KID_MOUSEWHEELDOWN  , -1, TRANAME("Mouse Wheel Down")},
++  { KID_MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 1")},
++  { KID_MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 2")},
++  { KID_MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 3")},
++  { KID_MOUSE4, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 4")},
++  { KID_MOUSE5, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Button 5")},
++  { KID_MOUSEWHEELUP, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Up")},
++  { KID_MOUSEWHEELDOWN, SDL_SCANCODE_UNKNOWN, TRANAME("Mouse Wheel Down")},
+ 
+ // 2nd mouse buttons
+-  { KID_2MOUSE1         , -1, TRANAME("2nd Mouse Button 1")},
+-  { KID_2MOUSE2         , -1, TRANAME("2nd Mouse Button 2")},
+-  { KID_2MOUSE3         , -1, TRANAME("2nd Mouse Button 3")},
++  { KID_2MOUSE1, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 1")},
++  { KID_2MOUSE2, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 2")},
++  { KID_2MOUSE3, SDL_SCANCODE_UNKNOWN, TRANAME("2nd Mouse Button 3")},
+ 
+ };
+ 
+@@ -246,12 +246,13 @@ static void MakeConversionTables(void)
+     const KeyConversion &kc = _akcKeys[iKey];
+ 
+     // get codes
+-    const INDEX iKID  = kc.kc_iKID;
+-    //INDEX iScan = kc.kc_iScanCode;
+-    const SDL_Keycode iVirt = kc.kc_iVirtKey;
++    const INDEX iKID = kc.kc_iKID;
++    const SDL_Scancode iScan = kc.kc_iScanCode;
+ 
+-    if (iVirt>=0) {
+-      _aiScancodeToKid[SDL_GetScancodeFromKey(iVirt)] = iKID;
++    // Scancodes identify physical keys, independently of the active layout.
++    if (iScan != SDL_SCANCODE_UNKNOWN) {
++      ASSERT(_aiScancodeToKid[iScan] == -1);
++      _aiScancodeToKid[iScan] = iKID;
+     }
+   }
+ 
+@@ -280,7 +281,7 @@ static void SetKeyFromEvent(const SDL_Event *event, const BOOL bDown)
+   ASSERT((event->type == SDL_KEYUP) || (event->type == SDL_KEYDOWN));
+ 
+   if ( (event->key.keysym.mod & KMOD_CTRL) &&
+-       (event->key.keysym.sym == SDLK_g) &&
++       (event->key.keysym.scancode == SDL_SCANCODE_G) &&
+        (event->type == SDL_KEYDOWN) &&
+        (inp_bSDLPermitCtrlG) )
+   {
+@@ -738,32 +739,15 @@ void CInput::GetInput(BOOL bPreScan)
+     // clear button's buffer
+     memset( inp_ubButtonsBuffer, 0, sizeof( inp_ubButtonsBuffer));
+ 
+-    const Uint8 *keystate = SDL_GetKeyboardState(NULL);
+     // for each Key
+     for (INDEX iKey=0; iKey<static_cast<INDEX>(ARRAYCOUNT(_akcKeys)); iKey++) {
+       const KeyConversion &kc = _akcKeys[iKey];
+       // get codes
+-      INDEX iKID  = kc.kc_iKID;
+-      //INDEX iScan = kc.kc_iScanCode;
+-      INDEX iVirt = kc.kc_iVirtKey;
+-      // if reading async keystate
+-      if (0/*inp_iKeyboardReadingMethod==0*/) {
+-        // if there is a valid virtkey
+-        if (iVirt>=0) {
+-          // is state is pressed
+-          if (keystate[SDL_GetScancodeFromKey((SDL_Keycode)iVirt)]) {
+-            // mark it as pressed
+-            inp_ubButtonsBuffer[iKID] = 0xFF;
+-          }
+-        }
+-      }
+-      else
+-      {
+-        // if snooped that key is pressed
+-        if (_abKeysPressed[iKID]) {
+-          // mark it as pressed
+-          inp_ubButtonsBuffer[iKID] = 0xFF;
+-        }
++      const INDEX iKID = kc.kc_iKID;
++      // if snooped that key is pressed
++      if (_abKeysPressed[iKID]) {
++        // mark it as pressed
++        inp_ubButtonsBuffer[iKID] = 0xFF;
+       }
+     }
+   }
+diff --git a/SamTSE/Sources/Engine/Graphics/Adapter.cpp b/SamTSE/Sources/Engine/Graphics/Adapter.cpp
+index 2f9b9c0..578817e 100644
+--- a/SamTSE/Sources/Engine/Graphics/Adapter.cpp
++++ b/SamTSE/Sources/Engine/Graphics/Adapter.cpp
+@@ -186,6 +186,12 @@ void CGfxLibrary::InitAPIs(void)
+   VkInstanceCreateInfo instanceInfo = {};
+   instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+   instanceInfo.pApplicationInfo = &tempAppInfo;
++#ifdef __APPLE__
++  const char *aszPortabilityExtensions[] = { "VK_KHR_portability_enumeration" };
++  instanceInfo.enabledExtensionCount = 1;
++  instanceInfo.ppEnabledExtensionNames = aszPortabilityExtensions;
++  instanceInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
++#endif
+   VkResult r = vkCreateInstance(&instanceInfo, nullptr, &tempVkInstance);
+   if (r != VK_SUCCESS)
+   {
+@@ -594,4 +600,3 @@ void CDS_ResetMode(void)
+   CPrintF(TRANSV("  CDS: mode reset to original desktop settings\n"));
+ #endif
+ }
+-
+diff --git a/SamTSE/Sources/Engine/Graphics/Gfx_OpenGL.cpp b/SamTSE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
+index adcfbad..c7f8de7 100644
+--- a/SamTSE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
++++ b/SamTSE/Sources/Engine/Graphics/Gfx_OpenGL.cpp
+@@ -364,6 +364,8 @@ void CGfxLibrary::InitContext_OGL(void)
+ 
+   // test for clamp to edge
+   TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_EXT_texture_edge_clamp");
++  // macOS exposes GL_CLAMP_TO_EDGE via the SGIS alias, not the EXT one.
++  TestExtension_OGL( GLF_EXT_EDGECLAMP, "GL_SGIS_texture_edge_clamp");
+ 
+   // test for clip volume hint
+   TestExtension_OGL( GLF_EXT_CLIPHINT, "GL_EXT_clip_volume_hint");
+diff --git a/SamTSE/Sources/Engine/Graphics/Gfx_Vulkan.cpp b/SamTSE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
+index 9987ddb..58f84a6 100644
+--- a/SamTSE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
++++ b/SamTSE/Sources/Engine/Graphics/Gfx_Vulkan.cpp
+@@ -199,11 +199,19 @@ BOOL SvkMain::InitDriver_Vulkan()
+   }
+   // Instance Extensions
+   CPrintF("Vulkan: Instance Extensions:\n");
++  BOOL bPortabilityEnumeration = FALSE;
+   for (uint32_t i = 0; i < instance_extension_count; i++) {
+     VkExtensionProperties *props = &vk_props[i];
+     CPrintF("      %-40s",(const char*)props->extensionName);
+     gl_VkInstanceExtensions[i] = (const char*)props->extensionName;
+     CPrintF(" : extension revision %d\n", props->specVersion);
++    if (strcmp(props->extensionName, "VK_KHR_portability_enumeration") == 0) {
++      bPortabilityEnumeration = TRUE;
++    }
++  }
++  // Required by MoltenVK when enumerating its portability-subset device.
++  if (bPortabilityEnumeration) {
++    instanceInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+   }
+ 
+ #if SVK_ENABLE_VALIDATION
+@@ -275,8 +283,15 @@ BOOL SvkMain::InitDriver_Vulkan()
+ 
+   if (gl_VkPhysDeviceExtensions.Count() == 0)
+   {
++#ifdef __APPLE__
++    // MoltenVK requires applications to enable this extension when it is offered.
++    gl_VkPhysDeviceExtensions.New(2);
++    gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
++    gl_VkPhysDeviceExtensions[1] = "VK_KHR_portability_subset";
++#else
+     gl_VkPhysDeviceExtensions.New(1);
+     gl_VkPhysDeviceExtensions[0] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
++#endif
+   }
+ 
+   CPrintF("Vulkan: Try PickPhysicalDevice...\n");
+diff --git a/SamTSE/Sources/Engine/World/WorldCollisionGrid.cpp b/SamTSE/Sources/Engine/World/WorldCollisionGrid.cpp
+index 6261ab8..08de1c4 100644
+--- a/SamTSE/Sources/Engine/World/WorldCollisionGrid.cpp
++++ b/SamTSE/Sources/Engine/World/WorldCollisionGrid.cpp
+@@ -57,6 +57,13 @@ static inline void BoxToGrid(
+   iMinZ = (Isinf(fMinZ))?INDEX(GRID_MIN):Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
+   iMaxX = (Isinf(fMaxX))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
+   iMaxZ = (Isinf(fMaxZ))?INDEX(GRID_MIN):Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX);
++#elif defined(__aarch64__)
++  // AArch64 float-to-int conversion saturates infinities to INT_MAX, which would
++  // make the grid loop over all cells. Use the same single-cell fallback as ARM32.
++  iMinX = (isfinite(fMinX))?Clamp(INDEX(floor(fMinX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMinZ = (isfinite(fMinZ))?Clamp(INDEX(floor(fMinZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMaxX = (isfinite(fMaxX))?Clamp(INDEX(ceil(fMaxX/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
++  iMaxZ = (isfinite(fMaxZ))?Clamp(INDEX(ceil(fMaxZ/GRID_CELLSIZE)), (INDEX)GRID_MIN, (INDEX)GRID_MAX):INDEX(GRID_MIN);
+ #else
+   iMinX = INDEX(floor(fMinX/GRID_CELLSIZE));
+   iMinZ = INDEX(floor(fMinZ/GRID_CELLSIZE));
+diff --git a/SamTSE/Sources/GameMP/Game.cpp b/SamTSE/Sources/GameMP/Game.cpp
+index dcdf72f..1e615f7 100644
+--- a/SamTSE/Sources/GameMP/Game.cpp
++++ b/SamTSE/Sources/GameMP/Game.cpp
+@@ -2819,6 +2819,14 @@ CTFileName CGame::GetQuickSaveName(BOOL bSave)
+ 
+ void CGame::GameMainLoop(void)
+ {
++  // Let the in-game Game Options menu change the violence type immediately.
++  if (gm_bGameOn) {
++    CSessionProperties *psp = (CSessionProperties *)_pNetwork->GetSessionProperties();
++    if (psp != NULL && psp->sp_bSinglePlayer) {
++      psp->sp_iBlood = Clamp(gam_iBlood, (INDEX)0, (INDEX)3);
++      psp->sp_bGibs = gam_bGibs;
++    }
++  }
+   if (gam_bQuickSave && GetSP()->sp_gmGameMode!=CSessionProperties::GM_FLYOVER) {
+     if (gam_bQuickSave==2) {
+       _tvMenuQuickSave = _pTimer->GetHighPrecisionTimer();
+diff --git a/SamTSE/Sources/SeriousSam/Menu.cpp b/SamTSE/Sources/SeriousSam/Menu.cpp
+index 55d55aa..4536747 100644
+--- a/SamTSE/Sources/SeriousSam/Menu.cpp
++++ b/SamTSE/Sources/SeriousSam/Menu.cpp
+@@ -496,6 +496,7 @@ CMGButton mgPlayerProfileOptions;
+ CMGButton mgNetworkOptions;
+ CMGButton mgCustomOptions;
+ CMGButton mgAddonOptions;
++CMGButton mgGameOptions;
+ 
+ // -------- Video options menu
+ CVideoOptionsMenu gmVideoOptionsMenu;
+@@ -1968,6 +1969,14 @@ void StartSinglePlayerGameOptions(void)
+   gmVarMenu.gm_pgmParentMenu = &gmSinglePlayerMenu;
+ }
+ 
++void StartGameOptionsFromOptionsMenu(void)
++{
++  mgVarTitle.mg_strText = TRANS("GAME OPTIONS");
++  gmVarMenu.gm_fnmMenuCFG = CTFILENAME("Scripts\\Menu\\SPOptions.cfg");
++  ChangeToMenu( &gmVarMenu);
++  gmVarMenu.gm_pgmParentMenu = &gmOptionsMenu;
++}
++
+ 
+ void StartGameOptionsFromNetwork(void)
+ {
+@@ -5016,7 +5025,7 @@ void COptionsMenu::Initialize_t(void)
+ 
+   mgVideoOptions.mg_bfsFontSize = BFS_LARGE;
+   mgVideoOptions.mg_boxOnScreen = BoxBigRow(0.0f, _fGlobalButtonAdjuster);
+-  mgVideoOptions.mg_pmgUp = &mgAddonOptions;
++  mgVideoOptions.mg_pmgUp = &mgGameOptions;
+   mgVideoOptions.mg_pmgDown = &mgAudioOptions;
+   mgVideoOptions.mg_strText = TRANS("VIDEO OPTIONS");
+   mgVideoOptions.mg_strTip = TRANS("set video mode and driver");
+@@ -5062,11 +5071,20 @@ void COptionsMenu::Initialize_t(void)
+   mgAddonOptions.mg_bfsFontSize = BFS_LARGE;
+   mgAddonOptions.mg_boxOnScreen = BoxBigRow(5, _fGlobalButtonAdjuster);
+   mgAddonOptions.mg_pmgUp = &mgCustomOptions;
+-  mgAddonOptions.mg_pmgDown = &mgVideoOptions;
++  mgAddonOptions.mg_pmgDown = &mgGameOptions;
+   mgAddonOptions.mg_strText = TRANS("EXECUTE ADDON");
+   mgAddonOptions.mg_strTip = TRANS("choose from list of addons to execute");
+   gm_lhGadgets.AddTail( mgAddonOptions.mg_lnNode);
+   mgAddonOptions.mg_pActivatedFunction = &StartAddonsLoadMenu;
++
++  mgGameOptions.mg_bfsFontSize = BFS_LARGE;
++  mgGameOptions.mg_boxOnScreen = BoxBigRow(6, _fGlobalButtonAdjuster);
++  mgGameOptions.mg_pmgUp = &mgAddonOptions;
++  mgGameOptions.mg_pmgDown = &mgVideoOptions;
++  mgGameOptions.mg_strText = TRANS("GAME OPTIONS");
++  mgGameOptions.mg_strTip = TRANS("change gameplay options");
++  gm_lhGadgets.AddTail( mgGameOptions.mg_lnNode);
++  mgGameOptions.mg_pActivatedFunction = &StartGameOptionsFromOptionsMenu;
+ }
+ 
+ 
+diff --git a/SamTSE/Sources/SeriousSam/SeriousSam.cpp b/SamTSE/Sources/SeriousSam/SeriousSam.cpp
+index 9437bc4..aacc586 100644
+--- a/SamTSE/Sources/SeriousSam/SeriousSam.cpp
++++ b/SamTSE/Sources/SeriousSam/SeriousSam.cpp
+@@ -1453,7 +1453,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int
+             // !!! FIXME: rcg11162001 This sucks.
+             // FIXME: DG: we could use SDL_SCANCODE_GRAVE ?
+         #ifdef PLATFORM_UNIX
+-        (msg.wParam == SDLK_BACKQUOTE
++        (msg.scancode == SDL_SCANCODE_GRAVE
+         #else
+         (MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
+         #endif
+@@ -1512,7 +1512,7 @@ int SubMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int
+           (msg.wParam==VK_F1 ||
+             // !!! FIXME: ugly.
+             #ifdef PLATFORM_UNIX
+-              msg.wParam == SDLK_BACKQUOTE
++              msg.scancode == SDL_SCANCODE_GRAVE
+             #else
+               MapVirtualKey(msg.wParam, 0)==41 // scan code for '~'
+             #endif
