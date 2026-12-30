@@ -11,6 +11,10 @@ The engine is compiled by Apple Clang for **arm64** and uses SDL2, but all rende
 Vulkan. This repository contains only a macOS patch, installer, launcher files, icons and
 screenshots — **no game data and no prebuilt binaries**. You need your own copy of the game(s).
 
+> **Branch `metal-prototype`:** this branch additionally contains an experimental
+> [native Metal prototype renderer](#native-metal-prototype) that does **not** use
+> Vulkan or MoltenVK. The default Vulkan installation and the `main` branch are unchanged.
+
 - Primary repository: [GitHub](https://github.com/totalfractal/serious-sam-classic-vulkan-macos)
 - Mirror: [GitVerse](https://gitverse.ru/fractal_dev/serious-sam-classic-vulkan-macos)
 
@@ -29,6 +33,50 @@ screenshots — **no game data and no prebuilt binaries**. You need your own cop
 | ![TFE Vulkan demo, second frame](screenshots/vulkan/tfe-vk-demo-oasis-2.png) | ![TSE Vulkan demo, second frame](screenshots/vulkan/tse-vk-demo-techtest-2.png) |
 
 </details>
+
+## Native Metal prototype
+
+This branch adds an experimental third rendering path: **Serious Engine → native Metal**
+(no Vulkan, no MoltenVK). It is built only when explicitly enabled:
+
+```
+-DUSE_SYSTEM_VULKAN=OFF -DSS_METAL_PROTOTYPE=ON
+```
+
+and is selected with `sam_iGfxAPI=2` (the Video Options list gets a **Metal (prototype)**
+entry). A Metal-only build links `Metal.framework` and has no `libvulkan` dependency.
+The game, SDL window, sound, input and data are the same; the installer below is still
+the Vulkan installer.
+
+| TFE — Oasis flyover (Metal) | TFE — Oasis gameplay HUD (Metal) | TSE — TechTest (Metal) |
+|---|---|---|
+| ![TFE Metal Oasis flyover](screenshots/metal/tfe-oasis-flyover-1.png) | ![TFE Metal Oasis HUD](screenshots/metal/tfe-oasis-hud.png) | ![TSE Metal TechTest](screenshots/metal/tse-techtest-1.png) |
+
+*Native Metal prototype, arm64, 1280×720 windowed, Apple M1 Pro / macOS 26.5.2. More captures
+in [`screenshots/metal/`](screenshots/metal/) and the build recipe, design notes and the list of
+prototype limitations in [`docs/METAL-PROTOTYPE.md`](docs/METAL-PROTOTYPE.md).*
+
+The prototype needs both patches, in this order: the Vulkan macOS patch then
+[`patches/serioussamclassic-metal-macos.patch`](patches/serioussamclassic-metal-macos.patch).
+Only the usual engine dependencies (SDL2, libogg, libvorbis, zlib, cmake, ninja, bison, flex)
+and the macOS SDK are required — no Vulkan SDK / MoltenVK.
+
+```sh
+cmake -S SamTFE/Sources -B build/tfe-metal-arm64 -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DUSE_SYSTEM_VULKAN=OFF -DSS_METAL_PROTOTYPE=ON \
+  -DCMAKE_INSTALL_RPATH='@loader_path'
+cmake --build build/tfe-metal-arm64 -j
+```
+
+**Scope of the prototype:** geometry, depth, textures with mips and filtering, alpha
+blending, alpha test, colour masks, culling/winding, depth bias, HUD, weapon and the
+game's 2D polygon fill paths were exercised by the demo and Oasis captures. Occlusion
+queries, clip planes, truform, texture LOD bias, gamma, MSAA and dedicated
+shadow/render-to-texture passes are not implemented. One frame in flight with a wait for
+completion each frame; this is not a performance-tuned renderer and is not benchmarked.
+A 2560×1440 fullscreen run worked as a smoke test (screenshot in the document); a full
+playthrough was not verified for Metal. See the document for details.
 
 ## Requirements
 

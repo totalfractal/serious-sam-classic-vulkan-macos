@@ -12,3 +12,20 @@ tse-vk-demo-techtest-1.png, tse-vk-demo-techtest-2.png
 The screenshots contain the game and its macOS window frame. Game artwork
 is © Croteam; it is shown here as identification of the game that this
 fan build runs. No ownership of the artwork is implied.
+
+Metal prototype screenshots — native Metal build (Metal.framework, no Vulkan/MoltenVK)
+on the same Apple M1 Pro, macOS 26.5.2, 1280x720 windowed.
+
+tfe-oasis-flyover-1.png, tfe-oasis-flyover-2.png, tfe-oasis-water.png
+  The First Encounter, recorded demo auto-demo0001: Oasis flyover and water.
+
+tfe-oasis-hud.png
+  The First Encounter, direct +level Levels/06_Oasis.wld run: first-person view,
+  HUD, weapon and crosshair.
+
+tse-techtest-1.png, tse-techtest-2.png, tse-techtest-3.png
+  The Second Encounter, recorded demo: TechTest area.
+
+tfe-oasis-fullscreen-hud.png
+  The First Encounter, +level Levels/06_Oasis.wld with sam_bFullScreen=1: fullscreen
+  at 2560x1440 (display capture), first-person HUD visible.
