@@ -7,6 +7,10 @@ This is the Vulkan fork's renderer running on macOS through
 [**MoltenVK**](https://github.com/Brenwill/MoltenVK): the path is **Vulkan → MoltenVK → Metal**.
 It is **not** a native Metal renderer, an OpenGL renderer, a web build, Wine or a virtual machine.
 
+> **Native Metal prototype:** the separate native Metal renderer (no Vulkan/MoltenVK) now lives in
+> [`totalfractal/serious-sam-classic-metal-macos`](https://github.com/totalfractal/serious-sam-classic-metal-macos).
+> The earlier `metal-prototype` branch in this repository is kept as history and is superseded by it.
+
 The engine is compiled by Apple Clang for **arm64** and uses SDL2, but all rendering goes through
 Vulkan. This repository contains only a macOS patch, installer, launcher files, icons and
 screenshots — **no game data and no prebuilt binaries**. You need your own copy of the game(s).
