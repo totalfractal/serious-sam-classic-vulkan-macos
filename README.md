@@ -198,8 +198,8 @@ The fork itself is based on [sultim-t/Serious-Engine-Vk](https://github.com/sult
    drivers and enabled `VK_KHR_portability_subset` on the device.
    `Gfx_Vulkan.cpp` now adds `VK_KHR_portability_enumeration` and its instance-create flag when
    the loader offers it, and enables `VK_KHR_portability_subset` on Apple platforms. The temporary
-   instance used by `Adapter.cpp` for adapter enumeration got the same treatment. Without this the
-   M1 GPU was not found at all.
+   instance used by `Adapter.cpp` for adapter enumeration now gets the same treatment on the
+   non-Windows path too. Without this the M1 GPU was not found at all.
 2. **arm64 CMake flags and rpaths, both games.** The fork treated Apple Silicon as 32-bit ARM and
    forced `-O0` from that branch. The patch takes the arm64 path instead, removes the forced
    debug flags, keeps the normal Release flags (`-O2 -fno-delete-null-pointer-checks
@@ -224,6 +224,17 @@ The fork itself is based on [sultim-t/Serious-Engine-Vk](https://github.com/sult
 6. **OpenGL edge clamp, both games.** Kept for the fork's optional OpenGL path: macOS exposes
    `GL_SGIS_texture_edge_clamp`, so that extension now also selects `GL_CLAMP_TO_EDGE`. The
    installed configuration selects Vulkan (`sam_iGfxAPI=1`) and does not use OpenGL.
+7. **Lens flare occlusion, both games.** The Vulkan occlusion-query path was disabled because it
+   recorded a query at the start of `CRenderer::Render`, before the current frame's depth buffer
+   existed. Queries are now recorded after the scene has been drawn and read only after that
+   command buffer's fence has signaled. Their results are applied to the matching depth point when
+   the command buffer is reused (two frames of latency with the default two command buffers).
+   The occlusion quad uses the same strict depth comparison as the OpenGL and Metal paths and does
+   not write colour or depth. No CPU depth readback was added.
+
+| Sun visible | Sun covered by the arch |
+|---|---|
+| ![TFE Vulkan sun lens flare visible](screenshots/vulkan/tfe-vk-lensflare-visible.png) | ![TFE Vulkan sun lens flare occluded](screenshots/vulkan/tfe-vk-lensflare-occluded.png) |
 
 Plus this repository's glue: app bundles, launcher, icons, generated settings and the installer.
 The existing native OpenGL port and its installer are a separate repository and are not changed.
@@ -236,6 +247,12 @@ The existing native OpenGL port and its installer are a separate repository and 
 - Both render through Vulkan on MoltenVK without Rosetta: recorded **TFE** demo playback reaches
   the **Oasis** level with textures, HUD and weapon; recorded **TSE** playback passes the Intro
   and reaches **TechTest** with HUD and weapon. Captures are in `screenshots/vulkan/`.
+- Lens flare occlusion was checked through Vulkan on **TFE TechTest**: while the sun was visible,
+  the depth query for its flare point returned `1` and the flare was drawn; walking under the arch
+  made the same query return `0` while the point was still being requested and the flare
+  disappeared; walking back returned it to `1` and the flare reappeared. The same fixed renderer
+  showed the sun flare in the **TSE** auto-demo. Diagnostic logging used for these checks was
+  removed before the commits.
 - The tested video mode was **1280×720, windowed** at 16:9 on an Apple M1 Pro / macOS 26.5.2.
 - The interactive build was reported working by the owner of the test machine. Demo playback
   was the automated runtime evidence used here.
